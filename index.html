@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>OTel Security Demo</title>
+</head>
+
+<body>
+    <h2>Создать заказ</h2>
+    <button id="createOrder">Создать заказ</button>
+    <pre id="result"></pre>
+
+    <script>
+        document.getElementById('createOrder').onclick = async () => { //назначаем обработчик события «клик по кнопке»
+            const res = await fetch('http://localhost:8080/order', {  //точка входа в распределённое приложение
+                method: 'POST',  // потому что мы создаём новый заказ (семантика REST)
+                headers: { 'X-User-ID': 'user123' }  //эмуляция аутентифицированного пользователя.
+            });
+            const data = await res.json();  //Тело ответа (например: {"id": 5, "user_id": "user123", ...}) приходит в виде сырого текста.
+            document.getElementById('result').textContent = JSON.stringify(data, null, 2);  //модификация объекта data
+        };
+    </script>
+</body>
+
+</html>

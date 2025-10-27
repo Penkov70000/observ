@@ -1,0 +1,166 @@
+# receivers:
+#   otlp:
+#     protocols:
+#       http:
+#         endpoint: 0.0.0.0:4318
+#       grpc:
+#         endpoint: 0.0.0.0:4317
+
+# processors:
+#   batch:
+
+# # exporters:
+# #   jaeger:
+# #     endpoint: jaeger:14250
+# #     tls:
+# #       insecure: true
+# #   prometheus:
+# #     endpoint: "0.0.0.0:8889" устарело
+
+# exporters:
+#   otlp/jaeger:
+#     endpoint: jaeger:4317
+#     tls:
+#       insecure: true
+
+# # service:
+# #   pipelines:
+# #     traces:
+# #       receivers: [otlp]
+# #       processors: [batch]
+# #       exporters: [jaeger]
+# #     metrics:
+# #       receivers: [otlp]
+# #       processors: [batch]
+# #       exporters: [prometheus]
+
+# service:
+#   pipelines:
+#     traces:
+#       receivers: [otlp]
+#       processors: [batch]
+#       exporters: [otlp/jaeger]   # ← ссылается на exporter выше
+
+
+
+# receivers:
+#   otlp:
+#     protocols:
+#       grpc:
+#         endpoint: 0.0.0.0:4317
+#       http:
+#         endpoint: 0.0.0.0:4318
+
+# processors:
+#   batch:
+
+# exporters:
+#   otlp/jaeger:
+#     endpoint: jaeger:4317
+#     tls:
+#       insecure: true
+
+#   prometheus:
+#     endpoint: "0.0.0.0:8889"
+
+# service:
+#   pipelines:
+#     traces:
+#       receivers: [otlp]
+#       processors: [batch]
+#       exporters: [otlp/jaeger]
+#     metrics:
+#       receivers: [otlp]
+#       processors: [batch]
+#       exporters: [prometheus]
+
+
+# предпоследняя версия
+receivers: # на каких портах слушаем запросы
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: # всегда используем для снижения нагрузки
+  memory_limiter:
+    limit_mib: 512
+    check_interval: 5s          # ← обязательно!
+    spike_limit_mib: 128       # ← рекомендуется
+
+exporters: # куда доставить данные
+  # Traces → Jaeger (через OTLP)
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+  # Metrics → Prometheus (через remote_write)
+  prometheus:
+    endpoint: "0.0.0.0:8889"
+
+  # Logs → Loki
+  loki:
+    endpoint: http://loki:3100/loki/api/v1/push
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/jaeger]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [loki]
+
+      # последняя версия
+
+      receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+  memory_limiter:
+    limit_mib: 512
+    check_interval: 5s
+    spike_limit_mib: 128
+
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+  loki:
+    endpoint: http://loki:3100/loki/api/v1/push
+    labels:
+      attributes:
+        - key: service.name
+          value: service
+
+service:
+  telemetry:
+    metrics:
+      address: 0.0.0.0:8889
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch, memory_limiter]
+      exporters: [otlp/jaeger]
+    logs:
+      receivers: [otlp]
+      processors: [batch, memory_limiter]
+      exporters: [loki]
